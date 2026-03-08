@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuraFlow Transcriber | Spatial Interface</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --neural-glow: 0 0 40px rgba(102, 126, 234, 0.2);
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0a0a0f;
+            color: #f0f0f0;
+            overflow-x: hidden;
+        }
+        
+        .spatial-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .spatial-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--neural-glow);
+        }
+        
+        .neural-button {
+            background: var(--primary-gradient);
+            border: none;
+            border-radius: 16px;
+            padding: 16px 32px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .neural-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: 0.5s;
+        }
+        
+        .neural-button:hover::before {
+            left: 100%;
+        }
+        
+        .neural-button:hover {
+            transform: scale(1.02);
+            box-shadow: var(--neural-glow);
+        }
+        
+        .upload-zone {
+            border: 2px dashed var(--glass-border);
+            border-radius: 24px;
+            padding: 64px 32px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.02);
+        }
+        
+        .upload-zone.drag-over {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.1);
+            transform: scale(1.02);
+        }
+        
+        .pulse-ring {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .waveform {
+            height: 80px;
+            width: 100%;
+            position: relative;
+        }
+        
+        .waveform-bar {
+            position: absolute;
+            bottom: 0;
+            width: 4px;
+            background: var(--primary-gradient);
+            border-radius: 2px;
+            animation: waveform-animation 1.5s infinite ease-in-out;
+        }
+        
+        @keyframes waveform-animation {
+            0%, 100% { height: 20%; }
+            50% { height: 80%; }
+        }
+        
+        .ai-response {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+            border-left: 4px solid #667eea;
+        }
+        
+        .typing-indicator span {
+            animation: typing 1.4s infinite;
+            opacity: 0.6;
+        }
+        
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        
+        @keyframes typing {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+        
+        .context-menu {
+            opacity: 0;
+            transform: scale(0.95);
+            transition: all 0.2s ease;
+            pointer-events: none;
+        }
+        
+        .context-menu.active {
+            opacity: 1;
+            transform: scale(1);
+            pointer-events: all;
+        }
+        
+        .transcript-word {
+            transition: all 0.2s ease;
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 2px 4px;
+        }
+        
+        .transcript-word:hover {
+            background: rgba(102, 126, 234, 0.2);
+            transform: translateY(-2px);
+        }
+        
+        .token-counter {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-900 via-black to-purple-900/20">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- Spatial Header -->
+        <header class="mb-12">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-600 to-blue-500 flex items-center justify-center">
+                        <i data-lucide="brain" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-3xl font-bold bg-gradient-to-r from-white to-purple-200 bg-clip-text text-transparent">
+                            NeuraFlow Transcriber
+                        </h1>
+                        <p class="text-gray-400">Multimodal AI transcription & analysis</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2 text-sm">
+                        <div class="w-2 h-2 rounded-full bg-green-500 pulse-ring"></div>
+                        <span class="text-gray-300">AI Ready</span>
+                    </div>
+                    <button class="px-6 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors">
+                        Settings
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Spatial Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Left Panel: Input & Controls -->
+            <div class="lg:col-span-2 space-y-8">
+                <!-- File Upload Zone -->
+                <div class="spatial-card p-8">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="text-xl font-semibold">Upload Sources</h2>
+                        <div class="flex space-x-2">
+                            <button class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors">
+                                <i data-lucide="folder-open" class="w-4 h-4 inline mr-2"></i>
+                                Recent
+                            </button>
+                            <button class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors">
+                                <i data-lucide="link" class="w-4 h-4 inline mr-2"></i>
+                                URL
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="uploadZone" class="upload-zone">
+                        <div class="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-purple-600/20 to-blue-500/20 flex items-center justify-center">
+                            <i data-lucide="upload-cloud" class="w-10 h-10 text-purple-400"></i>
+                        </div>
+                        <h3 class="text-lg font-medium mb-2">Drop files here</h3>
+                        <p class="text-gray-400 mb-4">Supports MP3, WAV, MP4, MOV, and 20+ formats</p>
+                        <button id="browseButton" class="neural-button inline-flex items-center">
+                            <i data-lucide="folder-up" class="w-5 h-5 mr-2"></i>
+                            Browse Files
+                        </button>
+                        <input type="file" id="fileInput" class="hidden" multiple accept="audio/*,video/*,.mp3,.wav,.mp4,.mov,.m4a">
+                    </div>
+                    
+                    <div id="fileList" class="mt-6 space-y-3 hidden">
+                        <!-- File items will be added here -->
+                    </div>
+                </div>
+
+                <!-- Voice Control Panel -->
+                <div class="spatial-card p-8">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="text-xl font-semibold">Live Transcription</h2>
+                        <div class="flex items-center space-x-4">
+                            <div class="text-sm text-gray-400">
+                                <span class="token-counter">0</span> tokens
+                            </div>
+                            <div class="flex space-x-2">
+                                <button id="languageSelect" class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors">
+                                    <i data-lucide="globe" class="w-4 h-4 inline mr-2"></i>
+                                    English
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-8">
+                        <div class="waveform" id="waveform">
+                            <!-- Waveform bars will be generated here -->
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center justify-center space-x-6">
+                        <button id="startRecording" class="neural-button flex items-center">
+                            <i data-lucide="mic" class="w-6 h-6 mr-3"></i>
+                            Start Recording
+                        </button>
+                        <button id="stopRecording" class="px-8 py-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors opacity-50 cursor-not-allowed" disabled>
+                            <i data-lucide="square" class="w-6 h-6"></i>
+                        </button>
+                        <button class="px-6 py-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors">
+                            <i data-lucide="settings" class="w-6 h-6"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div class="p-4 rounded-xl bg-white/5 text-center">
+                            <div class="text-2xl font-bold text-purple-400">94%</div>
+                            <div class="text-sm text-gray-400">Accuracy</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-white/5 text-center">
+                            <div class="text-2xl font-bold text-blue-400">0.4s</div>
+                            <div class="text-sm text-gray-400">Latency</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-white/5 text-center">
+                            <div class="text-2xl font-bold text-green-400">EN</div>
+                            <div class="text-sm text-gray-400">Language</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-white/5 text-center">
+                            <div class="text-2xl font-bold text-yellow-400">32°C</div>
+                            <div class="text-sm text-gray-400">Processing</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Processing Panel -->
+                <div class="spatial-card p-8">
+                    <h2 class="text-xl font-semibold mb-6">AI Processing</h2>
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between p-4 rounded-xl bg-white/5">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 rounded-lg bg-purple-600/20 flex items-center justify-center">
+                                    <i data-lucide="sparkles" class="w-5 h-5 text-purple-400"></i>
+                                </div>
+                                <div>
+                                    <div class="font-medium">Smart Punctuation</div>
+                                    <div class="text-sm text-gray-400">Adds proper punctuation automatically</div>
+                                </div>
+                            </div>
+                            <div class="relative">
+                                <div class="w-12 h-6 rounded-full bg-purple-600"></div>
+                                <div class="absolute top-1 right-1 w-4 h-4 rounded-full bg-white"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center justify-between p-4 rounded-xl bg-white/5">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 rounded-lg bg-blue-600/20 flex items-center justify-center">
+                                    <i data-lucide="users" class="w-5 h-5 text-blue-400"></i>
+                                </div>
+                                <div>
+                                    <div class="font-medium">Speaker Diarization</div>
+                                    <div class="text-sm text-gray-400">Identifies different speakers</div>
+                                </div>
+                            </div>
+                            <div class="relative">
+                                <div class="w-12 h-6 rounded-full bg-gray-700"></div>
+                                <div class="absolute top-1 left-1 w-4 h-4 rounded-full bg-gray-400"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center justify-between p-4 rounded-xl bg-white/5">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 rounded-lg bg-green-600/20 flex items-center justify-center">
+                                    <i data-lucide="hash" class="w-5 h-5 text-green-400"></i>
+                                </div>
+                                <div>
+                                    <div class="font-medium">Keyword Extraction</div>
+                                    <div class="text-sm text-gray-400">Identifies key topics and terms</div>
+                                </div>
+                            </div>
+                            <div class="relative">
+                                <div class="w-12 h-6 rounded-full bg-green-600"></div>
+                                <div class="absolute top-1 right-1 w-4 h-4 rounded-full bg-white"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Transcript & AI -->
+            <div class="space-y-8">
+                <!-- Transcript Panel -->
+                <div class="spatial-card p-8 h-[500px] flex flex-col">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="text-xl font-semibold">Transcript</h2>
+                        <div class="flex space-x-2">
+                            <button class="p-2 rounded-lg hover:bg-white/5 transition-colors">
+                                <i data-lucide="copy" class="w-5 h-5"></i>
+                            </button>
+                            <button class="p-2 rounded-lg hover:bg-white/5 transition-colors">
+                                <i data-lucide="download" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="transcriptContent" class="flex-1 overflow-y-auto mb-4">
+                        <div class="text-gray-400 italic text-center py-12">
+                            <i data-lucide="message-square" class="w-12 h-12 mx-auto mb-4 opacity-20"></i>
+                            <p>Start recording or upload a file to begin transcription</p>
+                        </div>
+                    </div>
+                    
+                    <div class="pt-4 border-t border-white/10">
+                        <div class="flex items-center justify-between text-sm">
+                            <div class="text-gray-400">
+                                <span id="wordCount">0</span> words
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors">
+                                    Clear
+                                </button>
+                                <button class="px-4 py-2 rounded-lg neural-button">
+                                    Export
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Assistant Panel -->
+                <div class="spatial-card p-8">
+                    <h2 class="text-xl font-semibold mb-6">AI Assistant</h2>
+                    <div class="space-y-4">
+                        <div class="ai-response p-4 rounded-xl">
+                            <div class="flex items-start space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-blue-500 flex items-center justify-center flex-shrink-0">
+                                    <i data-lucide="brain" class="w-4 h-4 text-white"></i>
+                                </div>
+                                <div class="flex-1">
+                                    <p class="text-sm">I can help summarize this transcript, extract action items, or translate it to other languages. What would you like me to do?</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-3">
+                            <button class="p-3 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-sm text-center">
+                                <i data-lucide="file-text" class="w-4 h-4 inline mr-2"></i>
+                                Summarize
+                            </button>
+                            <button class="p-3 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-sm text-center">
+                                <i data-lucide="list-checks" class="w-4 h-4 inline mr-2"></i>
+                                Actions
+                            </button>
+                            <button class="p-3 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-sm text-center">
+                                <i data-lucide="languages" class="w-4 h-4 inline mr-2"></i>
+                                Translate
+                            </button>
+                            <button class="p-3 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-sm text-center">
+                                <i data-lucide="tag" class="w-4 h-4 inline mr-2"></i>
+                                Tag
+                            </button>
+                        </div>
+                        
+                        <div class="relative">
+                            <input type="text" placeholder="Ask the AI assistant..." 
+                                   class="w-full p-4 pr-12 rounded-2xl bg-white/5 border border-white/10 focus:outline-none focus:border-purple-500/50 transition-colors">
+                            <button class="absolute right-3 top-3 p-2 rounded-xl neural-button">
+                                <i data-lucide="send" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Context Menu (Hidden) -->
+        <div id="contextMenu" class="context-menu fixed spatial-card p-2 min-w-[200px] z-50">
+            <div class="py-1">
+                <button class="w-full text-left px-4 py-2 rounded-lg hover:bg-white/5 transition-colors">
+                    <i data-lucide="edit" class="w-4 h-4 inline mr-3"></i>
+                    Edit
+                </button>
+                <button class="w-full text-left px-4 py-2 rounded-lg hover:bg-white/5 transition-colors">
+                    <i data-lucide="tag" class="w-4 h-4 inline mr-3"></i>
+                    Add tag
+                </button>
+                <button class="w-full text-left px-4 py-2 rounded-lg hover:bg-white/5 transition-colors">
+                    <i data-lucide="highlight" class="w-4 h-4 inline mr-3"></i>
+                    Highlight
+                </button>
+                <hr class="my-2 border-white/10">
+                <button class="w-full text-left px-4 py-2 rounded-lg hover:bg-white/5 transition-colors text-red-400">
+                    <i data-lucide="trash" class="w-4 h-4 inline mr-3"></i>
+                    Remove
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize Lucide icons
+            lucide.createIcons();
+            
+            // Generate waveform bars
+            const waveform = document.getElementById('waveform');
+            for (let i = 0; i < 60; i++) {
+                const bar = document.createElement('div');
+                bar.className = 'waveform-bar';
+                bar.style.left = `${(i / 60) * 100}%`;
+                bar.style.animationDelay = `${i * 0.05}s`;
+                bar.style.height = `${20 + Math.random() * 60}%`;
+                waveform.appendChild(bar);
+            }
+            
+            // File upload functionality
+            const uploadZone = document.getElementById('uploadZone');
+            const fileInput = document.getElementById('fileInput');
+            const browseButton = document.getElementById('browseButton');
+            const fileList = document.getElementById('fileList');
+            
+            browseButton.addEventListener('click', () => fileInput.click());
+            
+            uploadZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadZone.classList.add('drag-over');
+            });
+            
+            uploadZone.addEventListener('dragleave', () => {
+                uploadZone.classList.remove('drag-over');
+            });
+            
+            uploadZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadZone.classList.remove('drag-over');
+                handleFiles(e.dataTransfer.files);
+            });
+            
+            fileInput.addEventListener('change', (e) => {
+                handleFiles(e.target.files);
+            });
+            
+            function handleFiles(files) {
+                fileList.innerHTML = '';
+                fileList.classList.remove('hidden');
+                
+                Array.from(files).forEach((file, index) => {
+                    const fileItem = document.createElement('div');
+                    fileItem.className = 'flex items-center justify-between p-4 rounded-xl bg-white/5';
+                    fileItem.innerHTML = `
+                        <div class="flex items-center space-x-4">
+                            <div class="w-12 h-12 rounded-lg bg-gradient-to-br from-purple-600/20 to-blue-500/20 flex items-center justify-center">
+                                <i data-lucide="${getFileIcon(file)}" class="w-6 h-6 text-purple-400"></i>
+                            </div>
+                            <div>
+                                <div class="font-medium truncate max-w-[200px]">${file.name}</div>
+                                <div class="text-sm text-gray-400">${formatFileSize(file.size)} • Ready</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3">
+                            <div class="w-24 h-2 rounded-full bg-white/10 overflow-hidden">
+                                <div class="h-full bg-gradient-to-r from-purple-600 to-blue-500" style="width: 0%"></div>
+                            </div>
+                            <button class="p-2 rounded-lg hover:bg-white/5 transition-colors" onclick="removeFile(${index})">
+                                <i data-lucide="x" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    `;
+                    fileList.appendChild(fileItem);
+                    
+                    // Simulate upload progress
+                    simulateUpload(fileItem, file);
+                });
+                
+                // Add sample transcript
+                addSampleTranscript();
+            }
+            
+            function getFileIcon(file) {
+                if (file.type.startsWith('audio/')) return 'music';
+                if (file.type.startsWith('video/')) return 'video';
+                return 'file';
+            }
+            
+            function formatFileSize(bytes) {
+                if (bytes === 0) return '0 Bytes';
+                const k = 1024;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+            }
+            
+            function simulateUpload(fileItem, file) {
+                const progressBar = fileItem.querySelector('.h-full');
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += Math.random() * 10;
+                    if (progress >= 100) {
+                        progress = 100;
+                        clearInterval(interval);
+                        fileItem.querySelector('.text-gray-400').textContent = 
+                            `${formatFileSize(file.size)} • Completed`;
+                    }
+                    progressBar.style.width = `${progress}%`;
+                }, 100);
+            }
+            
+            window.removeFile = function(index) {
+                const items = fileList.querySelectorAll('.flex.items-center');
+                if (items[index]) {
+                    items[index].style.opacity = '0.5';
+                    setTimeout(() => {
+                        items[index].remove();
+                        if (fileList.children.length === 0) {
+                            fileList.classList.add('hidden');
+                        }
+                    }, 300);
+                }
+            };
+            
+            // Voice recording functionality
+            const startBtn = document.getElementById('startRecording');
+            const stopBtn = document.getElementById('stopRecording');
+            const transcriptContent = document.getElementById('transcriptContent');
+            const wordCount = document.getElementById('wordCount');
+            const tokenCounter = document.querySelector('.token-counter');
+            
+            let isRecording = false;
+            let recognition = null;
+            
+            startBtn.addEventListener('click', () => {
+                if (!isRecording) {
+                    startRecording();
+                }
+            });
+            
+            stopBtn.addEventListener('click', () => {
+                if (isRecording) {
+                    stopRecording();
+                }
+            });
+            
+            function startRecording() {
+                isRecording = true;
+                startBtn.innerHTML = '<i data-lucide="mic" class="w-6 h-6 mr-3"></i> Recording...';
+                startBtn.classList.add('bg-gradient-to-r', 'from-red-600', 'to-pink-600');
+                stopBtn.disabled = false;
+                stopBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                
+                // Update waveform animation
+                document.querySelectorAll('.waveform-bar').forEach(bar => {
+                    bar.style.animationDuration = '0.8s';
+                });
+                
+                // Initialize Web Speech API
+                if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                    recognition = new SpeechRecognition();
+                    recognition.continuous = true;
+                    recognition.interimResults = true;
+                    
+                    recognition.onresult = (event) => {
+                        let finalTranscript = '';
+                        let interimTranscript = '';
+                        
+                        for (let i = event.resultIndex; i < event.results.length; i++) {
+                            const transcript = event.results[i][0].transcript;
+                            if (event.results[i].isFinal) {
+                                finalTranscript += transcript;
+                            } else {
+                                interimTranscript += transcript;
+                            }
+                        }
+                        
+                        if (finalTranscript) {
+                            addTranscript(finalTranscript, 'final');
+                        }
+                        
+                        if (interimTranscript) {
+                            updateInterimTranscript(interimTranscript);
+                        }
+                    };
+                    
+                    recognition.start();
+                } else {
+                    // Fallback simulation
+                    simulateTranscription();
+                }
+            }
+            
+            function stopRecording() {
+                isRecording = false;
+                startBtn.innerHTML = '<i data-lucide="mic" class="w-6 h-6 mr-3"></i> Start Recording';
+                startBtn.classList.remove('bg-gradient-to-r', 'from-red-600', 'to-pink-600');
+                stopBtn.disabled = true;
+                stopBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                
+                // Reset waveform animation
+                document.querySelectorAll('.waveform-bar').forEach(bar => {
+                    bar.style.animationDuration = '1.5s';
+                });
+                
+                if (recognition) {
+                    recognition.stop();
+                }
+            }
+            
+            function addTranscript(text, type) {
+                const words = text.split(' ');
+                const wordElements = words.map(word => 
+                    `<span class="transcript-word" data-word="${word}">${word}</span>`
+                ).join(' ');
+                
+                const transcriptLine = document.createElement('div');
+                transcriptLine.className = `mb-3 ${type === 'final' ? 'opacity-100' : 'opacity-70'}`;
+                transcriptLine.innerHTML = wordElements;
+                
+                if (type === 'final') {
+                    transcriptContent.querySelector('.text-center')?.remove();
+                    transcriptContent.appendChild(transcriptLine);
+                    
+                    // Update counters
+                    const currentWords = parseInt(wordCount.textContent) + words.length;
+                    wordCount.textContent = currentWords;
+                    tokenCounter.textContent = Math.floor(currentWords * 1.3);
+                }
+                
+                // Add word click handlers
+                transcriptLine.querySelectorAll('.transcript-word').forEach(word => {
+                    word.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        showContextMenu(e, word.dataset.word);
+                    });
+                    
+                    word.addEventListener('click', () => {
+                        document.querySelectorAll('.transcript-word').forEach(w => {
+                            w.classList.remove('bg-purple-600/30');
+                        });
+                        word.classList.add('bg-purple-600/30');
+                    });
+                });
+            }
+            
+            function updateInterimTranscript(text) {
+                let interimLine = transcriptContent.querySelector('.opacity-70');
+                if (!interimLine) {
+                    interimLine = document.createElement('div');
+                    interimLine.className = 'mb-3 opacity-70';
+                    transcriptContent.appendChild(interimLine);
+                }
+                interimLine.innerHTML = text + ' <span class="typing-indicator"><span>.</span><span>.</span><span>.</span></span>';
+            }
+            
+            function simulateTranscription() {
+                const sampleTexts = [
+                    "The future of UI design lies in spatial interfaces and AI co-presence.",
+                    "This transcription tool uses advanced neural networks for real-time processing.",
+                    "You can upload files directly or record audio through your microphone.",
+                    "The system automatically detects different speakers and adds punctuation.",
+                    "Try asking the AI assistant to summarize or translate your transcripts."
+                ];
+                
+                let index = 0;
+                const interval = setInterval(() => {
+                    if (!isRecording) {
+                        clearInterval(interval);
+                        return;
+                    }
+                    
+                    const text = sampleTexts[index % sampleTexts.length];
+                    addTranscript(text, 'final');
+                    index++;
+                    
+                    if (index >= 3) {
+                        // Simulate interim results
+                        setTimeout(() => {
+                            if (isRecording) {
+                                updateInterimTranscript("Processing next phrase");
+                            }
+                        }, 800);
+                    }
+                }, 3000);
+            }
+            
+            function addSampleTranscript() {
+                const sample = "Welcome to NeuraFlow Transcriber. This is a sample transcript demonstrating the 2026 UI/UX with spatial design, AI integration, and real-time processing capabilities. You can interact with individual words by clicking or right-clicking for context options.";
+                addTranscript(sample, 'final');
+            }
+            
+            // Context menu functionality
+            const contextMenu = document.getElementById('contextMenu');
+            
+            function showContextMenu(e, word) {
+                contextMenu.style.left = `${e.pageX}px`;
+                contextMenu.style.top = `${e.pageY}px`;
+                contextMenu.classList.add('active');
+                
+                // Close menu when clicking elsewhere
+                setTimeout(() => {
+                    document.addEventListener('click', closeContextMenu);
+                }, 10);
+            }
+            
+            function closeContextMenu() {
+                contextMenu.classList.remove('active');
+                document.removeEventListener('click', closeContextMenu);
+            }
+            
+            // Initialize with some content
+            addSampleTranscript();
+        });
+    </script>
+</body>
+</html>
